@@ -9,6 +9,7 @@ Index de la documentation technique du projet (cahier des charges §5.1).
 | [moteur-de-jeu.md](./moteur-de-jeu.md)             | Fonctionnement du moteur de manche (grille, bombes, objets, mort subite) |
 | [lobbies-et-parties.md](./lobbies-et-parties.md)   | Salons, réglages, cycle de vie d'une partie, session multi-manches       |
 | [client.md](./client.md)                           | Client Electron + PixiJS : MVC, écrans, mode hors ligne, sécurité, tests |
+| [plan-de-test.md](./plan-de-test.md)               | Stratégie de test, inventaire, couverture, recette manuelle              |
 | [deploiement.md](./deploiement.md)                 | Variables d'environnement, Docker, déploiement du serveur                |
 | [post-mortem.md](./post-mortem.md)                 | Bilan qualitatif (à compléter en fin de projet)                          |
 
