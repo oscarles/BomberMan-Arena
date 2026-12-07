@@ -55,17 +55,21 @@ graph TB
 
 ## 4. Inventaire des tests automatisés
 
-67 tests : 24 côté serveur, 43 côté client.
+142 tests : 99 côté serveur, 43 côté client.
 
 ### Serveur (`packages/server/test`)
 
-| Fichier                         | Tests | Scénarios couverts                                                                                                                                                                                   |
-| ------------------------------- | ----: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `round.test.ts`                 |     7 | Spawns dégagés dans les 4 coins ; déplacement et délai entre deux pas ; mur infranchissable ; pose, limite et explosion des bombes ; perte de vie et réapparition invulnérable ; mort subite         |
-| `lobbyManager.test.ts`          |    10 | Salon public et privé (code) ; salon plein ; couleurs uniques ; promotion d'un nouvel hôte ; suppression du salon vide ; droits de l'hôte ; réglages bornés ; minimum de joueurs ; retour en attente |
-| `gameSession.test.ts`           |     3 | Première manche immédiate ; enchaînement des manches et classement ; abandon d'un joueur                                                                                                             |
-| `dropTableRepository.test.ts`   |     2 | Table de probabilités par défaut au premier démarrage ; persistance SQLite entre deux lectures                                                                                                       |
-| `integration/websocket.test.ts` |     2 | `MOVE` → `POSITION_UPDATED` diffusé ; `START_GAME` par un non-hôte → `ERROR NOT_HOST`                                                                                                                |
+| Fichier                          | Tests | Scénarios couverts                                                                                                                                                                                                                                                                                                                      |
+| -------------------------------- | ----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `round.test.ts`                  |     7 | Spawns dégagés dans les 4 coins ; déplacement et délai entre deux pas ; mur infranchissable ; pose, limite et explosion des bombes ; perte de vie et réapparition invulnérable ; mort subite                                                                                                                                            |
+| `roundRules.test.ts`             |    21 | Cubes détruits et souffle arrêté par cubes, murs et piliers ; explosions en chaîne ; bombe infranchissable ; drop et effet de chaque objet (portée, bombes, vitesse, ralentissement, bombe surprise) ; objet détruit par une explosion ; flammes persistantes ; crédit des éliminations ; fin de manche ; écrasement par la mort subite |
+| `drops.test.ts`                  |    10 | Objets désactivés ; probabilité de drop ; choix selon les poids ; malus exclus ; poids négatifs ou nuls ; conformité statistique à la table par défaut sur 20 000 tirages                                                                                                                                                               |
+| `validate.test.ts`               |    33 | Chaque message client bien formé accepté ; 20 trames invalides rejetées (type, pseudo, visibilité, réglages, salon, couleur, direction) ; champs non attendus supprimés (anti-triche)                                                                                                                                                   |
+| `lobbyManager.test.ts`           |    12 | Salon public et privé (code) ; salon plein ; couleurs uniques ; promotion d'un nouvel hôte ; suppression du salon vide ; droits de l'hôte ; réglages bornés, places jamais sous le nombre de joueurs ; minimum de joueurs ; actions refusées en jeu ; retour en attente                                                                 |
+| `gameSession.test.ts`            |     3 | Première manche immédiate ; enchaînement des manches et classement ; abandon d'un joueur                                                                                                                                                                                                                                                |
+| `dropTableRepository.test.ts`    |     2 | Table de probabilités par défaut au premier démarrage ; persistance SQLite entre deux lectures                                                                                                                                                                                                                                          |
+| `integration/websocket.test.ts`  |     2 | `MOVE` → `POSITION_UPDATED` diffusé ; `START_GAME` par un non-hôte → `ERROR NOT_HOST`                                                                                                                                                                                                                                                   |
+| `integration/gameServer.test.ts` |     9 | Trames illisibles sans coupure ; `NOT_IN_GAME` ; salon privé caché et code d'invitation ; pseudo propagé ; promotion d'hôte à la déconnexion ; `GAME_IN_PROGRESS` ; vitesse limitée malgré un flot de `MOVE` ; bombe diffusée aux deux joueurs ; déconnexion en pleine partie jusqu'au classement                                       |
 
 ### Client (`packages/client/test`)
 
@@ -77,40 +81,39 @@ graph TB
 
 ### Matrice exigences / tests
 
-| Exigence du MVP                                | Couverte par                                            | État          |
-| ---------------------------------------------- | ------------------------------------------------------- | ------------- |
-| Déplacement sur une grille, collisions serveur | `round.test.ts`, `integration/websocket.test.ts`        | Couvert       |
-| Pose de bombes, explosion après la mèche       | `round.test.ts`                                         | Couvert       |
-| Destruction des murs destructibles             | `model.test.ts` (affichage uniquement)                  | **À couvrir** |
-| Explosions en chaîne                           | Aucun test                                              | **À couvrir** |
-| Apparition et ramassage des bonus / malus      | `model.test.ts` (affichage uniquement)                  | **À couvrir** |
-| Vies, invulnérabilité, élimination             | `round.test.ts`                                         | Couvert       |
-| Fin de manche, fin de partie, classement       | `round.test.ts`, `gameSession.test.ts`                  | Couvert       |
-| Lobby de 2 à 4 joueurs                         | `lobbyManager.test.ts`, `integration/websocket.test.ts` | Couvert       |
-| Rejet des trames invalides (anti-triche)       | Aucun test direct de `validate.ts`                      | **À couvrir** |
-| Interface testable hors ligne (mocking)        | `net.test.ts` (`MockTransport`)                         | Couvert       |
+| Exigence du MVP                                | Couverte par                                                 | État    |
+| ---------------------------------------------- | ------------------------------------------------------------ | ------- |
+| Déplacement sur une grille, collisions serveur | `round.test.ts`, `integration/websocket.test.ts`             | Couvert |
+| Pose de bombes, explosion après la mèche       | `round.test.ts`                                              | Couvert |
+| Destruction des murs destructibles             | `roundRules.test.ts`                                         | Couvert |
+| Explosions en chaîne                           | `roundRules.test.ts`                                         | Couvert |
+| Apparition et ramassage des bonus / malus      | `roundRules.test.ts`, `drops.test.ts`                        | Couvert |
+| Vies, invulnérabilité, élimination             | `round.test.ts`, `roundRules.test.ts`                        | Couvert |
+| Fin de manche, fin de partie, classement       | `round.test.ts`, `gameSession.test.ts`, `gameServer.test.ts` | Couvert |
+| Lobby de 2 à 4 joueurs                         | `lobbyManager.test.ts`, intégration WebSocket                | Couvert |
+| Rejet des trames invalides (anti-triche)       | `validate.test.ts`, `gameServer.test.ts`                     | Couvert |
+| Interface testable hors ligne (mocking)        | `net.test.ts` (`MockTransport`)                              | Couvert |
 
 ## 5. Couverture de code
 
 Mesurée par `npm run coverage` (rapport publié en artefact `coverage` par la CI). Le client exclut
 volontairement les couches graphiques (PixiJS, DOM, WebAudio), vérifiées par la recette.
 
-| Périmètre             | Lignes | Branches | Commentaire                                                         |
-| --------------------- | -----: | -------: | ------------------------------------------------------------------- |
-| **Serveur (total)**   |   80 % |     55 % |                                                                     |
-| `engine/grid.ts`      |   95 % |     83 % |                                                                     |
-| `engine/Round.ts`     |   79 % |     55 % | Objets, explosions en chaîne et cubes détruits non testés           |
-| `engine/drops.ts`     |    9 % |      0 % | Tirage des objets jamais exercé                                     |
-| `game/GameSession.ts` |   96 % |     65 % |                                                                     |
-| `lobby/*`             |   86 % |     67 % |                                                                     |
-| `net/GameServer.ts`   |   68 % |     38 % | Déconnexions et erreurs de routage peu testées                      |
-| `net/validate.ts`     |   54 % |     41 % | Validation des trames : surface anti-triche à renforcer en priorité |
-| **Client (total)**    |   80 % |     69 % | Modèle 96 %, contrôleur 97 %, entrées 97 %                          |
+| Périmètre             | Lignes | Branches | Commentaire                                                     |
+| --------------------- | -----: | -------: | --------------------------------------------------------------- |
+| **Serveur (total)**   |   95 % |     81 % |                                                                 |
+| `engine/grid.ts`      |   95 % |     83 % |                                                                 |
+| `engine/Round.ts`     |   97 % |     82 % |                                                                 |
+| `engine/drops.ts`     |   91 % |     83 % |                                                                 |
+| `game/GameSession.ts` |   98 % |     73 % |                                                                 |
+| `lobby/*`             |   92 % |     74 % | Quelques cas d'erreur de `setColor` non exercés                 |
+| `net/GameServer.ts`   |   90 % |     68 % | Branches des messages de salon (quitter, couleur) via le réseau |
+| `net/validate.ts`     |  100 % |     98 % |                                                                 |
+| **Client (total)**    |   80 % |     69 % | Modèle 96 %, contrôleur 97 %, entrées 97 %                      |
 
-**Objectifs** : 85 % des lignes et 70 % des branches côté serveur, en traitant d'abord
-`validate.ts`, `drops.ts` et les règles de `Round.ts` listées « À couvrir » ci-dessus. Une fois
-atteints, ces seuils seront inscrits dans `vitest.config.ts` (`coverage.thresholds`) pour que la
-CI échoue si la couverture régresse.
+**Seuils bloquants** : `packages/server/vitest.config.ts` impose au serveur 90 % des lignes et des
+instructions, 95 % des fonctions et 75 % des branches. En dessous, `npm run coverage` échoue et la
+CI passe au rouge : la couverture ne peut plus régresser sans que ce soit visible.
 
 ## 6. Recette manuelle
 

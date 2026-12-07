@@ -14,6 +14,8 @@ export default defineConfig({
       include: ['src/**/*.ts'],
       exclude: ['src/index.ts'],
       reporter: ['text', 'lcov'],
+      // Seuils minimaux : la CI échoue si la couverture du serveur régresse (cf. docs/plan-de-test.md).
+      thresholds: { lines: 90, statements: 90, functions: 95, branches: 75 },
     },
   },
 });
