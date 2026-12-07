@@ -1,0 +1,15 @@
+# Contexte de build minimal : l'image ne contient que shared + server (le client n'est pas dockérisé).
+.git
+.github
+**/node_modules
+**/dist
+**/dist-electron
+**/coverage
+packages/client
+release
+data
+*.db
+*.db-journal
+*.log
+.env
+docs

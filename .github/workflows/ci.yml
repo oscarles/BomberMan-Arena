@@ -4,8 +4,17 @@ on:
   push:
   pull_request:
 
+# Un nouveau push sur la même référence annule l'exécution précédente devenue obsolète.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   build-lint-test:
+    name: Build, lint et tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,3 +32,78 @@ jobs:
         run: npm run format:check
       - name: Tests
         run: npm run coverage
+      - name: Rapport de couverture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: packages/*/coverage/
+          retention-days: 14
+
+  # Image Docker du serveur : construite et testée à chaque push, publiée sur GHCR pour main et les tags.
+  docker:
+    name: Image Docker du serveur
+    needs: build-lint-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validation du docker-compose.yml
+        run: docker compose config --quiet
+      - name: Build de l'image
+        run: docker build -t bomberman-server:ci .
+      - name: Test de fumée (GET /health)
+        run: |
+          docker run -d --name server -p 8080:8080 bomberman-server:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health; then exit 0; fi
+            sleep 1
+          done
+          docker logs server
+          exit 1
+      - name: Publication sur GitHub Container Registry
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-server"
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag bomberman-server:ci "$image:${GITHUB_SHA::7}"
+          docker tag bomberman-server:ci "$image:$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then docker tag bomberman-server:ci "$image:latest"; fi
+          docker push --all-tags "$image"
+
+  # Exécutable natif du client : artefact téléchargeable à chaque push, attaché à la release sur un tag v*.
+  client:
+    name: Exécutable Windows du client
+    needs: build-lint-test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Build du protocole partagé
+        run: npm run build -w @bomberman/shared
+      - name: Packaging Electron (.exe portable)
+        run: npm run package -w @bomberman/client
+      - name: Artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bomberman-arena-windows
+          path: packages/client/release/*.exe
+          if-no-files-found: error
+          retention-days: 30
+      - name: Release GitHub
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: packages/client/release/*.exe
+          generate_release_notes: true

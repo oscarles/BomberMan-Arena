@@ -33,22 +33,57 @@ docker compose up --build
 ```mermaid
 graph LR
     subgraph Image Docker
-        A["Étape build<br/>npm ci && npm run build"] --> B["Étape finale<br/>node:24-alpine + dist/"]
+        A["Étape build<br/>npm ci, build shared + server"] --> B["Étape finale<br/>node:24-alpine + dist/"]
     end
     B -->|expose 8080| Host[Hôte]
     B -->|lit/écrit| Vol[("Volume bomberman-data<br/>/data/bomberman.db")]
 ```
 
-Le client (Electron) sera livré sous forme d'**exécutable natif non dockerisé**, conformément au
-cahier des charges — ce point reste à implémenter.
+Le `.dockerignore` limite le contexte de build à `shared` et `server` : ni `node_modules`, ni le
+client, ni `.git` ne sont envoyés au démon Docker.
+
+L'image publiée par la CI (voir plus bas) peut aussi être récupérée directement :
+
+```bash
+docker run -p 8080:8080 ghcr.io/oscarles/bomberman-arena-server:latest
+```
+
+## Client (exécutable natif)
+
+Le client n'est pas dockerisé : il est livré en **exécutable Windows portable** généré par
+electron-builder (`packages/client/release/Bomberman Arena <version>.exe`).
+
+```bash
+npm run build -w @bomberman/shared
+npm run package -w @bomberman/client
+```
+
+La version d'Electron est fixée exactement dans `packages/client/package.json` : electron-builder
+télécharge les binaires correspondant à une version précise et refuse une plage (`^45.0.0`).
 
 ## CI/CD
 
-Le workflow [`ci.yml`](../.github/workflows/ci.yml) s'exécute à chaque `push` et `pull_request` :
+Le workflow [`ci.yml`](../.github/workflows/ci.yml) s'exécute à chaque `push` et `pull_request`.
+Un nouveau push sur la même branche annule l'exécution précédente.
 
-1. **Build** : compile `shared` puis `server`.
-2. **Lint** : ESLint (règles TypeScript) sur tout le dépôt.
-3. **Format** : vérifie que Prettier ne trouve rien à reformater.
-4. **Tests** : exécute la suite Vitest avec couverture.
+```mermaid
+graph LR
+    A["Build, lint et tests<br/>(ubuntu)"] --> B["Image Docker du serveur<br/>(ubuntu)"]
+    A --> C["Exécutable Windows du client<br/>(windows)"]
+    B -->|main, tags v*| R[("GHCR")]
+    C -->|chaque push| Art[["Artefact .exe"]]
+    C -->|tags v*| Rel[["Release GitHub"]]
+```
 
-L'échec de n'importe quelle étape bloque le pipeline, comme l'exige le cahier des charges (§4.2).
+1. **Build, lint et tests** : compile tout le monorepo, ESLint, Prettier, puis la suite Vitest avec
+   couverture (rapport téléchargeable en artefact `coverage`).
+2. **Image Docker du serveur** : valide `docker-compose.yml`, construit l'image, la démarre et
+   vérifie `GET /health`. Sur `main` et sur les tags `v*`, l'image est publiée sur GitHub Container
+   Registry (`ghcr.io/oscarles/bomberman-arena-server`, étiquetée par commit, branche ou tag, et
+   `latest` pour les versions).
+3. **Exécutable Windows du client** : génère le `.exe` portable sur un runner Windows et le publie
+   en artefact `bomberman-arena-windows`. Sur un tag `v*` (ex. `v1.0.0`), il est attaché à la
+   release GitHub créée automatiquement.
+
+Les jobs 2 et 3 ne démarrent que si le premier réussit : l'échec de n'importe quelle étape rend le
+pipeline rouge, comme l'exige le cahier des charges (§4.2).
