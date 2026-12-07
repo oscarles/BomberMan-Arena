@@ -71,6 +71,29 @@ describe('LobbyManager', () => {
     expect(lobby.settings.maxPlayers).toBe(MAX_PLAYERS_LIMIT);
   });
 
+  it('ne laisse pas descendre le nombre de places sous le nombre de joueurs présents', () => {
+    const lobby = manager.createLobby('host', 'Host', 'Complet', 'PUBLIC');
+    manager.joinLobby('p2', 'B', { lobbyId: lobby.id });
+    manager.joinLobby('p3', 'C', { lobbyId: lobby.id });
+    manager.updateSettings('host', { maxPlayers: 2 });
+    expect(lobby.settings.maxPlayers).toBe(3);
+  });
+
+  it('refuse de modifier les réglages ou de rejoindre une fois la partie lancée', () => {
+    const lobby = manager.createLobby('host', 'Host', 'En jeu', 'PUBLIC');
+    manager.joinLobby('p2', 'B', { lobbyId: lobby.id });
+    manager.startGame('host');
+    expect(() => manager.updateSettings('host', { lives: 1 })).toThrow(
+      expect.objectContaining({ code: 'GAME_IN_PROGRESS' }),
+    );
+    expect(() => manager.joinLobby('p3', 'C', { lobbyId: lobby.id })).toThrow(
+      expect.objectContaining({ code: 'GAME_IN_PROGRESS' }),
+    );
+    expect(() => manager.startGame('host')).toThrow(
+      expect.objectContaining({ code: 'GAME_IN_PROGRESS' }),
+    );
+  });
+
   it('refuse de démarrer sans le nombre minimal de joueurs', () => {
     const lobby = manager.createLobby('host', 'Host', 'Seul', 'PUBLIC');
     expect(() => manager.startGame('host')).toThrow(GameError);

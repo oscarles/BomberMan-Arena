@@ -97,12 +97,17 @@ export class Lobby {
     player.color = color;
   }
 
-  /** Modifie les réglages de la partie (hôte uniquement, salon en attente). */
+  /**
+   * Modifie les réglages de la partie (hôte uniquement, salon en attente). Le nombre de places
+   * ne descend jamais sous le nombre de joueurs déjà présents.
+   */
   updateSettings(partial: Partial<LobbySettings>): void {
     if (this.status !== 'WAITING') {
       throw new GameError('GAME_IN_PROGRESS', 'Impossible de modifier les réglages en jeu');
     }
-    this.settings = clampSettings({ ...this.settings, ...partial });
+    const settings = clampSettings({ ...this.settings, ...partial });
+    settings.maxPlayers = Math.max(settings.maxPlayers, this.players.length);
+    this.settings = settings;
   }
 
   toInfo(): LobbyInfo {
