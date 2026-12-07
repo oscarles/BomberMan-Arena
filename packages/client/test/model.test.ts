@@ -231,4 +231,29 @@ describe('ClientModel', () => {
     expect(model.wins).toEqual({ a: 1, b: 0 });
     expect(model.leaderboard[0]?.name).toBe('Alice');
   });
+
+  it("remet les victoires à zéro au début d'une nouvelle partie", () => {
+    const model = modelWithRound();
+    model.apply({
+      type: 'ROUND_ENDED',
+      payload: { roundNumber: 1, winnerId: 'a', wins: { a: 1, b: 0 } },
+    });
+    model.apply({
+      type: 'ROUND_STARTED',
+      payload: { snapshot: { ...snapshot(), roundNumber: 2 } },
+    });
+    expect(model.wins).toEqual({ a: 1, b: 0 });
+    model.apply({ type: 'ROUND_STARTED', payload: { snapshot: snapshot() } });
+    expect(model.wins).toEqual({});
+  });
+
+  it('oublie les victoires en quittant le salon', () => {
+    const model = modelWithRound();
+    model.apply({
+      type: 'ROUND_ENDED',
+      payload: { roundNumber: 1, winnerId: 'a', wins: { a: 1, b: 0 } },
+    });
+    model.apply({ type: 'LOBBY_LEFT', payload: {} });
+    expect(model.wins).toEqual({});
+  });
 });

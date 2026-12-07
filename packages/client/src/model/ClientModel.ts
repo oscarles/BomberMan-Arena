@@ -84,12 +84,15 @@ export class ClientModel {
       case 'LOBBY_LEFT':
         this.lobby = null;
         this.round = null;
+        this.wins = {};
         this.events.emit('lobby', null);
         break;
       case 'ERROR':
         this.events.emit('error', message.payload);
         break;
       case 'ROUND_STARTED':
+        // Première manche d'une nouvelle partie : les victoires de la précédente ne comptent plus.
+        if (message.payload.snapshot.roundNumber === 1) this.wins = {};
         this.round = createRound(message.payload.snapshot, this.clock());
         this.events.emit('roundStarted', this.round);
         break;
